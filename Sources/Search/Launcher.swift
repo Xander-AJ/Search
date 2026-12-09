@@ -325,6 +325,12 @@ final class Launcher: NSObject, ObservableObject, NSWindowDelegate {
         if event.keyCode == 36 || event.keyCode == 76, flags == .shift {
             return submitToShiftEngine()
         }
+        // ⌘Return: exactly what the field shows, no row of the list, however
+        // it got there (typed, finished by the grey ending, or Tab-accepted).
+        if event.keyCode == 36 || event.keyCode == 76, flags == .command {
+            submitFieldText()
+            return true
+        }
         guard flags.contains(.command) || flags.contains(.control) else { return false }
         let key = event.shortcutCharacters
         if flags == .command, key == "w" {
@@ -507,6 +513,19 @@ final class Launcher: NSObject, ObservableObject, NSWindowDelegate {
             Links.land(url)
         }
         comeForward()
+    }
+
+    /// ⌘Return: what the field shows, whatever the list offers on top (an
+    /// open tab, a command, a site's search). An address opens as Return
+    /// opens one typed out; anything else is searched with the default
+    /// engine, as Browser.destination does with words no row was picked for.
+    func submitFieldText() {
+        guard up, let target = target ?? Browsers.front else { return }
+        guard let url = target.destination(for: completed) else {
+            refusals += 1
+            return
+        }
+        submit(address: url)
     }
 
     /// Shift-Return, as Browser.submitToShiftEngine: exactly what was

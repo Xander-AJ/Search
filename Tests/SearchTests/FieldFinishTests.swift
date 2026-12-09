@@ -79,6 +79,71 @@ final class FieldFinishTests: XCTestCase {
         }
     }
 
+    private func commandReturn() throws -> NSEvent {
+        try XCTUnwrap(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0, windowNumber: 0,
+            context: nil, characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36))
+    }
+
+    /// An open page that tops the list for what is typed.
+    private func openDocs(in browser: Browser, title: String) -> Tab {
+        let tab = browser.newTab()
+        tab.restore(url: URL(string: "https://docs.tubefinish.example/")!, title: title)
+        return tab
+    }
+
+    func testLauncherReturnTakesTheOpenTabOnTop() throws {
+        try withBrowser { browser, launcher in
+            let docs = openDocs(in: browser, title: "Tube Finish Docs")
+            launcher.show()
+            launcher.type("tubefinish.example")
+            XCTAssertNotNil(launcher.offers.first?.tab, "the open page is on top of the list")
+            launcher.submit()
+            XCTAssertEqual(browser.active?.id, docs.id, "plain Return still goes to the row on top")
+        }
+    }
+
+    func testLauncherCommandReturnOpensTheTextNotTheTabOnTop() throws {
+        try withBrowser { browser, launcher in
+            let docs = openDocs(in: browser, title: "Tube Finish Docs")
+            launcher.show()
+            launcher.type("tubefinish.example")
+            XCTAssertNotNil(launcher.offers.first?.tab, "the open page is on top of the list")
+            XCTAssertTrue(launcher.take(try commandReturn()), "the key is the launcher's")
+            XCTAssertNotEqual(browser.active?.id, docs.id)
+            XCTAssertEqual(browser.active?.address?.host(), "tubefinish.example")
+        }
+    }
+
+    func testLauncherCommandReturnSearchesWordsWithTheDefaultEngine() throws {
+        try withBrowser { browser, launcher in
+            let prefs = browser.prefs
+            let saved = prefs.engine
+            defer { prefs.engine = saved }
+            prefs.engine = .ecosia
+            let notes = openDocs(in: browser, title: "skunk works notes")
+            launcher.show()
+            launcher.type("skunk works")
+            XCTAssertEqual(launcher.offers.first?.tab, notes.id, "the open page is on top of the list")
+            XCTAssertTrue(launcher.take(try commandReturn()))
+            let address = try XCTUnwrap(browser.active?.address)
+            XCTAssertNotEqual(browser.active?.id, notes.id)
+            XCTAssertEqual(address.host(), "www.ecosia.org")
+            XCTAssertEqual(URLComponents(url: address, resolvingAgainstBaseURL: false)?
+                .queryItems?.first { $0.name == "q" }?.value, "skunk works")
+        }
+    }
+
+    func testLauncherCommandReturnOpensTheFinishedAddress() throws {
+        try withBrowser { browser, launcher in
+            launcher.show()
+            launcher.type("tubefin")
+            XCTAssertEqual(launcher.completed, "tubefinish.example")
+            XCTAssertTrue(launcher.take(try commandReturn()))
+            XCTAssertEqual(browser.active?.address?.host(), "tubefinish.example", "the bare name the field shows, not the www row")
+        }
+    }
+
     private func withBrowser(_ body: (Browser, Launcher) throws -> Void) rethrows {
         _ = NSApplication.shared
         let activationPolicy = NSApp.activationPolicy()

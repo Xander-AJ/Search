@@ -11,6 +11,10 @@ in [ROADMAP.md](ROADMAP.md).
 
 ## Unreleased
 
+### Added
+
+- ⌘Return in the floating search field opens exactly what the field shows, whatever row is on top of the list: an address opens as typed (also one finished by the grey ending or accepted with Tab), and words are searched with the default engine, instead of switching to an open tab or running a site's search. Return is unchanged. `swift test --filter FieldFinishTests` ([#2308](https://github.com/driceroland/Search/issues/2308))
+
 ### Held back
 
 Not in this version, kept on main for a later one:
